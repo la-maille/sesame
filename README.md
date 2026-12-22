@@ -9,7 +9,13 @@ sesame is one Go binary, and it keeps its state in a JSON file.
 The name stands for "Sas d'Entrée Sécurisé par Adresses Momentanément Enregistrées", French for
 "secure entry airlock using temporarily registered addresses".
 
+<img src="docs/images/admin.png" width="800" alt="The admin page, with a form to create an invite and the list of invites and their IPs">
+
 ## How invites work
+
+The person you invite sees this page when they open the link:
+
+<img src="docs/images/invite.png" width="440" alt="The invite page, with the visitor's IP and the Open access button">
 
 - Each invite has a name and an expiry date and time. When it expires, its link stops working
   and its open IPs are closed.
