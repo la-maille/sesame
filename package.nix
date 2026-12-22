@@ -20,7 +20,7 @@ buildGoModule (finalAttrs: {
       ./templates
     ];
   };
-  vendorHash = "sha256-7K17JaXFsjf163g5PXCb5ng2gYdotnZ2IDKk8KFjNj0=";
+  vendorHash = "sha256-3Ei1hS9iW134frWdbvHN1rNsN3i1NiX1aydomdxeQUo=";
   ldflags = [ "-s" "-w" "-X main.version=${finalAttrs.version}" ];
   env.CGO_ENABLED = 0;
   # The tests run in the build (doCheck, buildGoModule's default).
