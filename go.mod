@@ -1,4 +1,4 @@
-module sesame
+module github.com/la-maille/sesame
 
 go 1.27
 

@@ -58,7 +58,7 @@ Next, [set up your reverse proxy](docs/reverse-proxy.md).
 | Page | Covers |
 |---|---|
 | [Getting started](docs/getting-started.md) | First setup with Caddy, step by step |
-| [Install](docs/install.md) | Build, systemd, NixOS |
+| [Install](docs/install.md) | Binaries, systemd, Docker, NixOS |
 | [Reverse proxy](docs/reverse-proxy.md) | Caddy, nginx, Traefik, CDNs, and how to test your setup |
 | [Invites](docs/invites.md) | Create, edit, renew and revoke, and what visitors see |
 | [Configuration](docs/configuration.md) | Flags and environment variables |

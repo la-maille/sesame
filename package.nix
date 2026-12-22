@@ -9,7 +9,7 @@ assert lib.assertMsg (lib.versionAtLeast go.version goMin)
   "sesame needs Go ${goMin} or newer (go.mod); this nixpkgs has ${go.version}";
 buildGoModule (finalAttrs: {
   pname = "sesame";
-  version = "0.1.0";
+  version = "0.1.1";
   # Only what the build reads: editing the README or the module doesn't rebuild it.
   src = lib.fileset.toSource {
     root = ./.;

@@ -83,7 +83,7 @@ func newCommand(start func(options, Config, []netip.Prefix) error) *cobra.Comman
 		Use:   "sesame --public-url URL --admin-origin ORIGIN [flags]",
 		Short: "A just-in-time IP allowlist for a reverse proxy",
 		Long: `sesame is a just-in-time IP allowlist. It serves invite links. When someone taps the button
-on an invite, their IP is allowed for the invite's tap window (--window unless set otherwise). Your
+on an invite, their IP is allowed for the invite's access duration (--window by default). Your
 reverse proxy asks /check on each request to a guarded route: 200 for an open IP, --deny-status
 for anyone else.
 
@@ -133,7 +133,7 @@ Durations are Go durations: 90m, 24h, 720h. Times use the local time zone (TZ).`
 	f.StringVar(&o.statePath, "state", "/var/lib/sesame/state.json",
 		"state `file`, created if missing")
 	f.DurationVar(&o.window, "window", 24*time.Hour,
-		"prefilled tap window for new invites, 1m to 8784h")
+		"prefilled access duration for new invites, 1m to 8784h")
 	f.IntVar(&o.maxIPs, "max-ips", 3,
 		"IPs kept per invite")
 	f.DurationVar(&o.defaultExpiry, "default-expiry", 720*time.Hour,

@@ -1,11 +1,32 @@
 # Install
 
-Build the binary, then run it as a service with [systemd](#systemd). On NixOS, use the
-[module](#nixos).
+[Download](#download) or [build](#build) the binary, then run it as a service with
+[systemd](#systemd). You can also use the [container image](#docker), or the
+[module](#nixos) on NixOS.
+
+## Download
+
+Each [release](https://github.com/la-maille/sesame/releases) has Linux binaries for `amd64`,
+`arm64` and `armv7`:
+
+```sh
+curl -LO https://github.com/la-maille/sesame/releases/latest/download/sesame_linux_amd64.tar.gz
+curl -LO https://github.com/la-maille/sesame/releases/latest/download/checksums.txt
+sha256sum --check --ignore-missing checksums.txt
+tar xzf sesame_linux_amd64.tar.gz --strip-components=1
+```
+
+The third command should print `sesame_linux_amd64.tar.gz: OK`.
 
 ## Build
 
 Building needs Go 1.27 or newer.
+
+```sh
+go install github.com/la-maille/sesame@latest
+```
+
+This puts `sesame` in `$(go env GOPATH)/bin`. To build it from a checkout instead:
 
 ```sh
 git clone https://github.com/la-maille/sesame.git
@@ -98,7 +119,7 @@ Next, [set up your reverse proxy](reverse-proxy.md).
 
 ### Update
 
-Build the new version, install it over the old one and restart:
+Download or build the new version, install it over the old one and restart:
 
 ```sh
 sudo install -m 755 sesame /usr/local/bin/sesame
@@ -106,6 +127,62 @@ sudo systemctl restart sesame
 ```
 
 Invites and open IPs are kept.
+
+## Docker
+
+The image is `ghcr.io/la-maille/sesame`, for `amd64`, `arm64` and `armv7`. It runs as user
+`65532` and keeps its state in `/var/lib/sesame`.
+
+If your proxy runs on the host, use the host's network, so sesame and the proxy reach each other
+on `127.0.0.1`. In `compose.yaml`:
+
+```yaml
+services:
+  sesame:
+    image: ghcr.io/la-maille/sesame:latest
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      SESAME_PUBLIC_URL: https://sesame.example.org
+      SESAME_ADMIN_ORIGIN: https://sesame.lan
+      TZ: Europe/Paris
+    volumes:
+      - sesame:/var/lib/sesame
+
+volumes:
+  sesame:
+```
+
+If your proxy runs in a container, put sesame on the proxy's network instead. Replace
+`network_mode` with that network, and add these variables:
+
+```yaml
+      SESAME_PUBLIC_LISTEN: ":8099"
+      SESAME_ADMIN_LISTEN: ":8100"
+      SESAME_TRUSTED_PROXIES: 172.18.0.0/16
+```
+
+Use your network's own range. `docker network inspect` shows it. The proxy then reaches sesame
+at `sesame:8099` and `sesame:8100`. Every container on that network can connect to the admin
+page, so only put containers you trust on it. Don't publish the ports.
+
+The time zone is UTC unless you set `TZ`.
+
+Start it, then check that it's running:
+
+```sh
+docker compose up -d
+docker compose logs sesame
+```
+
+You should see `sesame: invite pages on`, followed by the two addresses.
+
+To update:
+
+```sh
+docker compose pull
+docker compose up -d
+```
 
 ## NixOS
 

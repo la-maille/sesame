@@ -40,7 +40,7 @@ in
     window = mkOption {
       type = types.str;
       default = "24h";
-      description = "Prefilled tap window for new invitations, 1m to 8784h (a Go duration).";
+      description = "Prefilled access duration for new invites, 1m to 8784h (a Go duration).";
     };
     maxIPs = mkOption {
       type = types.ints.positive;
