@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{template "base"}}
+<title>Invitations | sesame</title>
+<style>
+  body { max-width: 59rem; }
+  section { margin-top: clamp(2rem, min(5vh, 7vw), 3rem); }
+  h2 { margin-bottom: 1.125rem; }
+  .invite {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1fr) minmax(16rem, 1fr) 9rem auto;
+    gap: 1rem;
+    align-items: end;
+  }
+  label { display: grid; gap: .45rem; font-size: .875rem; font-weight: 500; min-width: 0; }
+  input {
+    width: 100%;
+    min-width: 0;
+    height: 2.875rem;
+    padding: 0 .75rem;
+    border: 1px solid #cac9bf;
+    border-radius: .45rem;
+    background: #fffefa;
+    color: var(--ink);
+    font: 400 1rem system-ui, sans-serif;
+    transition: border-color .14s, box-shadow .14s;
+  }
+  input:hover { border-color: #9c9b90; }
+  input:focus { border-color: var(--ink); outline-offset: 2px; box-shadow: 0 0 0 3px #27241a0d; }
+  input::placeholder { color: #828177; }
+  .hours { position: relative; }
+  .hours input { padding-right: 3.75rem; }
+  .hours span { position: absolute; right: .8rem; top: .77rem; pointer-events: none; font-weight: 400; }
+  .error { color: var(--red); margin-bottom: 1rem; }
+  .share { display: flex; gap: .75rem; }
+  .share input { font: .9rem ui-monospace, monospace; }
+  #copy { min-width: 7rem; }
+  #copy.copied { background: var(--green); }
+  .share + p { margin-top: .65rem; }
+  .secondary { color: var(--ink); background: transparent; border-color: #cac9bf; }
+  .secondary:hover { background: #eeede6; }
+  .count { margin-left: .35rem; color: var(--muted); font: .9rem ui-monospace, monospace; }
+  .empty { border-block: 1px solid var(--line); padding: 2rem 0; text-align: center; }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) 1fr minmax(14.5rem, 1.85fr) minmax(7rem, 1fr) minmax(4rem, .75fr);
+    padding-left: 1.75rem;
+    padding-right: 3.25rem;
+    gap: 1.25rem;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .columns { padding-bottom: .65rem; }
+  .entry, .columns { border-bottom: 1px solid var(--line); }
+  .entry { position: relative; scroll-margin-top: 1rem; }
+  summary {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    left: -.75rem;
+    top: .5625rem;
+    width: 2.5rem;
+    height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: .45rem;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: "";
+    width: .42rem;
+    height: .42rem;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    rotate: 45deg;
+    justify-self: center;
+    transition: rotate .22s var(--ease);
+  }
+  details[open] summary::before { rotate: 225deg; }
+  .editor strong { font-weight: 600; }
+  .status { display: flex; align-items: center; text-transform: capitalize; }
+  .active .status, .status.open { color: var(--ink); font-weight: 500; }
+  .revoked, .expired { color: var(--muted); }
+  .revoked .status, .expired .status, .ip .status:not(.open) { font-style: italic; }
+  .context { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .info { padding-bottom: 1.25rem; }
+  .editor { min-height: 3.875rem; padding-block: .625rem; font-size: .9375rem; }
+  .interactive .editor { cursor: pointer; }
+  .field { min-width: 0; }
+  .value, .editor input {
+    width: calc(100% + .5rem);
+    margin-left: -.25rem;
+    padding: .25rem;
+    min-height: 2.375rem;
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+  }
+  .value {
+    display: block;
+    width: calc(100% + 1rem);
+    margin-left: -.5rem;
+    padding-inline: .5rem;
+    background: transparent;
+    white-space: normal;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .value:disabled { pointer-events: none; }
+  .value:is(:hover, :focus-visible) { background: #fff; border-color: #24242014; transform: none; }
+  .editor input { height: 2.375rem; color: var(--ink); padding-inline: .5rem; }
+  .editor input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 2px #24242020; }
+  .editor input:user-invalid { border-color: var(--red); }
+  .editor .hours { display: block; }
+  .editor .hours input { padding-right: 3.1rem; appearance: textfield; }
+  .editor .hours input::-webkit-inner-spin-button { appearance: none; }
+  .editor .hours span { right: .25rem; top: 0; line-height: 2.375rem; font-size: .8125rem; }
+  .editor:not(.editing) :is(input, .hours), .editing .value { display: none; }
+  .entry .changed { color: #97401f; text-decoration: underline dotted #c48263; text-underline-offset: .25em; }
+  .entry .status.renew { color: var(--green); font-style: normal; text-transform: none; }
+  .ip-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: .75rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ip {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: .5rem .75rem;
+    padding: .875rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: .5rem;
+    background: #fffefa;
+  }
+  .ip code { color: var(--ink); font-size: .9375rem; font-weight: 600; }
+  .ip .status { font-size: .8125rem; gap: .375rem; }
+  .ip-time { grid-column: 1 / -1; align-self: end; font-variant-numeric: tabular-nums; }
+  .ip-time svg { margin: 0 4px; vertical-align: -2px; }
+  .more, .actions button, .ip-revoke {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    border: 0;
+    padding: 0;
+    color: var(--ink);
+    background: transparent;
+    font-size: .875rem;
+  }
+  .more { position: absolute; top: .5625rem; right: 0; }
+  .more:hover, .more:has(+ .actions:popover-open), .actions button:hover { background: #eeede6; }
+  .ip-revoke {
+    color: var(--muted);
+    margin: -.6875rem -.75rem -.6875rem 0;
+  }
+  .actions, dialog {
+    border: 1px solid var(--line);
+    border-radius: .625rem;
+    background: #fffefa;
+    color: var(--ink);
+    box-shadow: 0 6px 18px #241c0d12;
+  }
+  .actions { padding: .25rem; }
+  @supports (top: anchor(bottom)) {
+    .actions {
+      position-anchor: auto;
+      margin: 0;
+      inset: calc(anchor(bottom) + 4px) anchor(right) auto auto;
+      position-try-fallbacks: flip-block;
+    }
+  }
+  .actions button { width: 100%; display: flex; justify-content: start; gap: .75rem; padding: 0 .875rem; }
+  #invites:not(.interactive) .edit { display: none; }
+  .actions .delete, .ip-revoke:hover { color: var(--red); }
+  .actions .delete:hover, .ip-revoke:hover { background: #f5e9e3; }
+  dialog { width: min(24rem, 92vw); padding: 1.5rem; background: var(--paper); }
+  dialog::backdrop { background: #221c1542; }
+  dialog h3 { margin: 0 0 .5rem; font-size: 1.125rem; line-height: 1.35; }
+  dialog form { display: flex; flex-wrap: wrap; gap: .625rem; justify-content: end; margin-top: 1.375rem; }
+  dialog button { font-size: .875rem; padding-inline: .875rem; }
+  .confirm { background: var(--red); }
+  .confirm:hover { background: #902f1a; }
+  .row-undo {
+    position: absolute;
+    top: .5625rem;
+    right: 0;
+    background: transparent;
+    color: var(--ink);
+    padding: 0;
+    min-width: 2.75rem;
+    font-size: .875rem;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+  .row-undo:hover { background: #eeede6; }
+  .entry[data-plan] .row .status, .ip.pending .status { color: var(--red); font-style: normal; text-transform: none; }
+  .entry[data-plan="delete"] strong, .ip.pending .ip-time { text-decoration: line-through; }
+  .ip.pending { background: #faf1eb; border-color: #e6cdc0; }
+  .entry[data-plan] .ip-revoke, .ip.pending .ip-revoke .ban, .ip:not(.pending) .undo-icon { display: none; }
+  .ip-revoke .undo-icon { color: var(--ink); }
+  .ip { transition: background .16s, border-color .16s; }
+  .changes {
+    position: fixed;
+    z-index: 1;
+    inset: auto 0 max(1.5rem, env(safe-area-inset-bottom)) 0;
+    margin: auto;
+    width: min(55rem, 100% - 2 * clamp(1.25rem, 4vw, 2rem));
+    max-height: 65svh;
+    overflow: auto;
+    border-radius: .75rem;
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 0 6px 24px #241c1524;
+    padding: .625rem;
+    font-size: .9375rem;
+  }
+  .changes button { background: transparent; padding: 0 .875rem; min-height: 2.75rem; font-size: .875rem; }
+  .changes button:hover { background: #ffffff10; }
+  .changes :focus-visible { outline-color: var(--paper); }
+  .bar { display: flex; align-items: center; gap: .5rem; }
+  .changes .review { margin-right: auto; font-size: inherit; gap: .75rem; padding-left: .625rem; }
+  .review svg { transition: rotate .2s var(--ease); }
+  .review[aria-expanded=true] svg { rotate: 180deg; }
+  .changes .apply { background: #32795a; padding-inline: 1.125rem; }
+  .changes .apply:hover { background: #377f60; }
+  .changes button:disabled { opacity: .65; cursor: wait; }
+  .changes ul { padding: 0; margin: 0 0 .5rem; max-height: 30svh; overflow-y: auto; }
+  .changes li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #ffffff25; padding: .25rem .625rem; }
+  .changes li button { text-decoration: underline; text-underline-offset: .2em; }
+  .changes [role=alert]:not(:empty) { padding: .5rem .625rem; color: #ffceba; }
+  body:has(.changes:not([hidden])) { padding-bottom: 9rem; }
+  html:has(.changes:not([hidden])) { scroll-padding-bottom: 8rem; }
+  @media (max-width: 32rem) {
+    .changes { width: calc(100% - 1.5rem); bottom: max(.75rem, env(safe-area-inset-bottom)); }
+    .bar { flex-wrap: wrap; gap: .25rem; }
+    .bar .review { width: 100%; justify-content: start; }
+    .review svg { margin-left: auto; }
+    .bar .apply { flex: 1; }
+    body:has(.changes:not([hidden])) { padding-bottom: 11rem; }
+    html:has(.changes:not([hidden])) { scroll-padding-bottom: 10rem; }
+  }
+  @media (hover: hover) {
+    summary:hover { background: #eeede6; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes slide-up { from { opacity: 0; transform: translateY(14px); } }
+    .changes, .changes ul { animation: slide-up .24s var(--ease); }
+    .changes {
+      transition: opacity .16s, transform .2s var(--ease), display .2s allow-discrete;
+    }
+    .changes[hidden] { opacity: 0; transform: translateY(12px); pointer-events: none; }
+    .actions:popover-open, dialog[open] { animation: settle .17s var(--ease); }
+    @keyframes reveal { from { opacity: .35; } }
+    .editing input, .editor .value { animation: reveal .14s var(--ease); }
+    details::details-content {
+      interpolate-size: allow-keywords;
+      height: 0;
+      overflow: visible clip;
+      opacity: 0;
+      transition: height .22s var(--ease), opacity .16s, content-visibility .22s allow-discrete;
+    }
+    details[open]::details-content { height: auto; opacity: 1; }
+  }
+  @media (max-width: 52rem) {
+    .invite { grid-template-columns: 1fr 1fr; }
+    .row { font-size: .875rem; }
+  }
+  @media (max-width: 49rem) {
+    .columns { display: none; }
+    .friends { border-top: 1px solid var(--line); }
+    .editor {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: .375rem 1rem;
+      padding-right: 0;
+      grid-template-areas: "name status" "expires expires" "duration ips";
+      color: var(--muted);
+    }
+    .editor input { font-size: 1rem; }
+    .field:first-child { grid-area: name; font-size: 1rem; color: var(--ink); }
+    .row .status { grid-area: status; margin-right: 3.25rem; }
+    .field:has(.expires) { grid-area: expires; }
+    .row .context { position: static; clip-path: none; width: auto; height: auto; }
+    .field:has(.window) { grid-area: duration; }
+    .ips { grid-area: ips; justify-self: end; }
+    summary, .more, .row-undo { top: .375rem; }
+    .share { flex-wrap: wrap; }
+    .share input { font-size: 1rem; }
+    .share button, .share a { flex: 1; }
+  }
+  @media (max-width: 38rem) {
+    .invite { grid-template-columns: 1fr auto; }
+    .invite label:nth-child(-n+2) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 23rem) {
+    .invite { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="wordmark">sesame</h1>
+  {{template "landscape"}}
+</header>
+<main>
+{{- if .NewLink}}
+  <section class="result" data-new-id="{{.NewID}}">
+    <h2>Link for {{.NewName}}</h2>
+    <div class="share">
+      <input id="link" aria-label="Invitation link" readonly value="{{.NewLink}}">
+      <button type="button" id="copy" hidden>Copy link</button>
+      <a class="button secondary" href="/">Done</a>
+    </div>
+    <p class="note" role="status" id="hint">Copy this link now. It's only shown once.</p>
+    <script>{{.CopyScript}}</script>
+  </section>
+{{- else}}
+  <section>
+    <h2>New invite</h2>
+    {{- if .Error}}
+    <p class="error" role="alert">{{.Error}}</p>
+    {{- end}}
+    <form class="invite" method="post" action="/invite">
+      <label>Name
+        <input name="name" value="{{.Name}}" placeholder="Recipient's name" maxlength="100" required>
+      </label>
+      <label>Invite expires
+        <input type="datetime-local" name="expires" value="{{.DefaultExpires}}" min="{{.Now}}" required>
+      </label>
+      <label>Access duration
+        <span class="hours">
+          <input type="number" name="window" value="{{.DefaultWindow}}" min="0.01666" max="8784" step="any" required>
+          <span class="note">hours</span>
+        </span>
+      </label>
+      <button type="submit">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M10 14l4-4M7 11l-2 2a4.25 4.25 0 0 0 6 6l3-3M17 13l2-2a4.25 4.25 0 0 0-6-6l-3 3"/>
+        </svg>
+        Create link
+      </button>
+    </form>
+  </section>
+{{- end}}
+  <section id="invites">
+    {{template "invites" .}}
+  </section>
+</main>
+{{- if .ChangesScript}}
+<aside class="changes" aria-label="Pending changes" hidden>
+  <ul id="review-list" hidden></ul>
+  <p role="alert"></p>
+  <div class="bar">
+    <button class="review" type="button" aria-expanded="false" aria-controls="review-list">
+      <span role="status"></span>
+      <svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>
+    </button>
+    <button class="reset" type="button">Reset</button>
+    <button class="apply" type="button">Apply changes</button>
+  </div>
+</aside>
+<script>{{.ChangesScript}}</script>
+{{- end}}
+</body>
+</html>
+
+{{define "invites"}}
+    <h2>Invites <span class="count">{{len .Friends}}</span></h2>
+    {{- if not .Friends}}
+    <p class="note empty">No invitations yet.</p>
+    {{- else}}
+    <div class="columns row note" aria-hidden="true">
+      <span>Name</span><span>Status</span><span>Invite expires</span><span>Duration</span><span>Open IPs</span>
+    </div>
+    <div class="friends">
+    {{- range $invite := .Friends}}
+      <div class="entry" id="invite-{{.ID}}" data-status="{{.Status}}">
+        <form class="editor row {{.Status}}" aria-label="Edit invite for {{.Name}}">
+          <div class="field">
+            <button type="button" class="value" title="Edit name" disabled><strong>{{.Name}}</strong></button>
+            <input name="edit-name" aria-label="Name" value="{{.Name}}" maxlength="100" required>
+          </div>
+          <span class="status">{{.Status}}</span>
+          <div class="field">
+            <button type="button" class="value" title="Edit expiry" disabled>
+              <span class="expires"><span class="context">Expires </span>{{.Expires}}</span>
+            </button>
+            <input type="datetime-local" name="edit-expires" aria-label="Invite expires" value="{{.ExpiryValue}}" data-now="{{$.Now}}"
+                   title="{{if eq .Status "revoked"}}This link will stay revoked.{{else if eq .Status "expired"}}A future expiry reactivates this link.{{else}}An earlier expiry also limits open IPs.{{end}}" required>
+          </div>
+          <div class="field">
+            <button type="button" class="value" title="Edit access duration" disabled>
+              <span class="window" data-original="{{.Window}}"><span class="context">Duration </span>{{.Window}}</span>
+            </button>
+            <span class="hours">
+              <input type="number" name="edit-window" aria-label="Access duration in hours" title="Applies on the next tap" value="{{.Hours}}" min="0.01666" max="8784" step="any" required>
+              <span class="note">hours</span>
+            </span>
+          </div>
+          <span class="ips">{{.OpenIPs}}<span class="context"> open IP{{if ne .OpenIPs 1}}s{{end}}</span></span>
+        </form>
+        <details{{if eq .ID $.ExpandedID}} open{{end}}>
+          <summary aria-label="IP addresses for {{.Name}}"></summary>
+          <div class="info">
+            {{- if .IPs}}
+            <ul class="ip-list" aria-label="IP addresses">
+              {{- range $i, $ip := .IPs}}
+              <li class="ip note">
+                <code>{{.IP}}</code>
+                {{- if .Open}}
+                <span class="status open"><span>Open</span>
+                  <button type="button" class="ip-revoke" aria-label="Revoke {{.IP}} for {{$invite.Name}}" title="Revoke IP"
+                          data-change="ip:{{$invite.ID}}:{{.IP}}" commandfor="ip-{{$invite.ID}}-{{$i}}" command="show-modal">
+                    {{template "revoke-icon"}}
+                    <svg class="undo-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path d="M9 5l-6 6 6 6M4 11h10q7 0 7 8"/>
+                    </svg>
+                  </button>
+                </span>
+                <dialog id="ip-{{$invite.ID}}-{{$i}}" aria-labelledby="ip-title-{{$invite.ID}}-{{$i}}">
+                  <h3 id="ip-title-{{$invite.ID}}-{{$i}}">Revoke {{.IP}}?</h3>
+                  <p class="note">This closes only this IP for {{$invite.Name}}. The invite link can open it again.</p>
+                  <form method="post" action="/friends/{{$invite.ID}}/ips/{{.IP}}/revoke">
+                    {{template "cancel"}}
+                    <button class="confirm" type="submit">Revoke IP</button>
+                  </form>
+                </dialog>
+                {{- else}}
+                <span class="status">Closed</span>
+                {{- end}}
+                <span class="ip-time">
+                  {{if .Open}}<span class="context">Opened </span>{{else}}Opened {{end}}{{.Opened.Local.Format "2 Jan 15:04"}}
+                  {{- if .Open}}
+                  <svg width="16" height="14" viewBox="0 0 16 14" stroke="currentColor" fill="none" stroke-width="1.25" aria-hidden="true">
+                    <path d="M1 7h13m-5-5 5 5-5 5"/>
+                  </svg>
+                  <span class="context">Open until </span><time datetime="{{.Until.Local.Format "2006-01-02T15:04"}}">{{.Until.Local.Format "2 Jan 15:04"}}</time>
+                  {{- end}}
+                </span>
+              </li>
+              {{- end}}
+            </ul>
+            {{- else}}
+            <p class="note">No IPs recorded.</p>
+            {{- end}}
+          </div>
+        </details>
+        <button type="button" class="more" aria-label="Actions for {{.Name}}" popovertarget="actions-{{.ID}}">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <circle cx="4" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="16" cy="10" r="1.5"/>
+          </svg>
+        </button>
+        <div class="actions" id="actions-{{.ID}}" popover>
+          <button type="button" class="edit" data-change="edit:{{.ID}}">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 16 16.5 3.5a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/>
+            </svg>
+            Edit invite
+          </button>
+          {{- if eq .Status "active"}}
+          <button type="button" data-change="revoke:{{.ID}}" commandfor="revoke-{{.ID}}" command="show-modal">
+            {{template "revoke-icon"}} Revoke access
+          </button>
+          {{- end}}
+          <button type="button" class="delete" data-change="delete:{{.ID}}" commandfor="delete-{{.ID}}" command="show-modal">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3m-10 0 1.3 14q.1 1 1.3 1h8.8q1.2 0 1.3-1L19 6M10 10v7m4-7v7"/>
+            </svg>
+            Delete invite
+          </button>
+        </div>
+        <button type="button" class="row-undo" aria-label="Undo change for {{.Name}}" hidden>Undo</button>
+        {{- if eq .Status "active"}}
+        <dialog id="revoke-{{.ID}}" aria-labelledby="revoke-title-{{.ID}}">
+          <h3 id="revoke-title-{{.ID}}">Revoke access for {{.Name}}?</h3>
+          <p class="note">This disables the invite link and closes all IPs opened through it.</p>
+          <form method="post" action="/friends/{{.ID}}/revoke">
+            {{template "cancel"}}
+            <button type="submit" class="confirm">Revoke access</button>
+          </form>
+        </dialog>
+        {{- end}}
+        <dialog id="delete-{{.ID}}" aria-labelledby="delete-title-{{.ID}}">
+          <h3 id="delete-title-{{.ID}}">Delete the invite for {{.Name}}?</h3>
+          <p class="note">This ends access through this link and removes the invite and its IP history.</p>
+          <form method="post" action="/friends/{{.ID}}/delete">
+            {{template "cancel"}}
+            <button type="submit" class="confirm">Delete invite</button>
+          </form>
+        </dialog>
+      </div>
+    {{- end}}
+    </div>
+    {{- end}}
+{{end}}
+
+{{define "cancel"}}
+<button type="submit" formmethod="dialog" class="secondary" autofocus>Cancel</button>
+{{end}}
+
+{{define "revoke-icon"}}
+<svg class="ban" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+  <circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>
+</svg>
+{{end}}

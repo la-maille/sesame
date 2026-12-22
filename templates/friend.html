@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{template "base"}}
+<title>Access | sesame</title>
+<style>
+  body { max-width: 32rem; padding-top: clamp(3rem, 18vh, 12rem); }
+  .wordmark { font-size: 2rem; }
+  main { margin-top: 2rem; }
+  h1 { font-size: 1.65rem; font-weight: 600; letter-spacing: -.04em; }
+  p { margin-top: .75rem; }
+  strong { white-space: nowrap; }
+  code { display: block; margin-top: 1rem; color: var(--muted); }
+  button { width: 100%; margin-top: 1.5rem; }
+  .success { color: var(--green); }
+  @media (prefers-reduced-motion: no-preference) {
+    .success path { stroke-dasharray: 1; animation: check .35s .08s var(--ease) both; }
+    @keyframes check { from { stroke-dashoffset: 1; } }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wordmark">sesame</div>
+  {{template "landscape"}}
+</header>
+<main class="result">
+{{- if eq .State "done"}}
+  <h1 class="success">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path pathLength="1" d="M3 12l6 6L21 5"/>
+    </svg>
+    Access open
+  </h1>
+  <p>This connection has access until <strong>{{when .Until}}</strong>.</p>
+  <code>{{.IP}}</code>
+  <p class="note">If you switch networks or access ends, open this link again.</p>
+{{- else if eq .State "local"}}
+  <h1>Hi {{.Name}}.</h1>
+  <p>You're on a local network. Open this link from the connection you'll use to browse.</p>
+{{- else if eq .State "badip"}}
+  <h1>Hi {{.Name}}.</h1>
+  <p>sesame can't read your IP address. Tell the person who sent you this link.</p>
+{{- else}}
+  <h1>Hi {{.Name}}.</h1>
+  {{- if not .Until.IsZero}}
+  <p>This connection has access until <strong>{{when .Until}}</strong>.</p>
+  {{- else}}
+  <p>Give this connection access for up to <strong>{{.Window}}</strong>.</p>
+  {{- end}}
+  <code>{{.IP}}</code>
+  <form method="post">
+    <button type="submit">{{if .Until.IsZero}}Open access{{else}}Renew access{{end}}</button>
+  </form>
+  <p class="note">Use the connection you'll browse from (Wi-Fi or mobile data).</p>
+{{- end}}
+</main>
+</body>
+</html>

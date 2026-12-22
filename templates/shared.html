@@ -1,0 +1,115 @@
+{{define "base"}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4.5 7.5 55 55'%3E%3Cstyle%3E:root{color:%23242420}@media(prefers-color-scheme:dark){:root{color:%23f2f0e8}}%3C/style%3E%3Ccircle cx='35' cy='33' r='10.5' fill='%23ec5935'/%3E%3Cpath fill='currentColor' d='M12 42.6C20 36.9 26.1 39.7 33 44C39.9 48.3 44.5 47.4 52 42.1V60H12Z'/%3E%3Cpath fill='none' stroke='currentColor' stroke-width='5' stroke-linejoin='round' d='M12 60V30a20 20 0 0 1 40 0v30Z'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #faf9f5;
+    --ink: #242420;
+    --muted: #6b6a61;
+    --line: #deddd5;
+    --green: #307256;
+    --red: #ad3b23;
+    --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 1rem/1.5 system-ui, sans-serif;
+    margin: 0 auto;
+    padding: clamp(2rem, min(8vh, 9vw), 6rem) clamp(1.25rem, 4vw, 2rem) 4rem;
+    overflow-wrap: anywhere;
+  }
+  header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--ink);
+  }
+  .wordmark {
+    font: bold clamp(2.1rem, 6vw, 3rem)/1 Georgia, "Times New Roman", serif;
+    letter-spacing: -.065em;
+    margin: 0 0 .4em;
+  }
+  .print { width: min(60%, 22rem); height: auto; }
+  h1, h2, p { margin: 0; }
+  h2 { font-size: 1.25rem; letter-spacing: -.035em; font-weight: 600; }
+  code { font: .9rem/1.5 ui-monospace, monospace; }
+  .note { font-size: .875rem; color: var(--muted); }
+  button, .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    gap: .55rem;
+    min-height: 2.875rem;
+    border: 1px solid transparent;
+    border-radius: .45rem;
+    background: var(--ink);
+    color: white;
+    padding: .5rem 1.25rem;
+    font: 550 .9375rem/1.3 system-ui, sans-serif;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .15s, color .15s, transform .15s var(--ease);
+  }
+  [hidden] { display: none; }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+  @media (hover: hover) {
+    button:hover, .button:hover { background: #414139; transform: translateY(-1px); }
+  }
+  button:active, .button:active { transform: translateY(1px) scale(.98); transition-duration: 90ms; }
+
+  @keyframes settle { from { transform: translateY(5px); opacity: .3; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .result { animation: settle .3s var(--ease) both; }
+    @view-transition { navigation: auto; }
+    header { view-transition-name: masthead; }
+    ::view-transition-group(*) { animation-duration: .2s; animation-timing-function: var(--ease); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; transform: none !important; }
+  }
+</style>
+{{end}}
+
+{{define "landscape"}}
+<svg class="print" viewBox="0 0 360 94" aria-hidden="true" fill="none" stroke="currentColor">
+  <defs>
+    <path id="ridge" d="M0 94 C46 94 67 55 117 55 S194 99 268 66 S328 32 370 34 V100 H0Z"/>
+    <path id="hill" d="M64 98 C111 98 133 74 168 74 C231 74 236 108 310 76 Q341 62 420 63 V100Z"/>
+    <g id="ridges">
+      <use href="#ridge"/>
+      <use href="#ridge" x="3" y="3"/>
+      <use href="#ridge" x="6" y="6"/>
+      <use href="#ridge" x="9" y="9"/>
+    </g>
+    <g id="hills">
+      <use href="#hill"/>
+      <use href="#hill" x="-4" y="3"/>
+      <use href="#hill" x="-8" y="6"/>
+      <use href="#hill" x="-12" y="9"/>
+    </g>
+  </defs>
+  <g stroke-width=".95">
+    <use href="#ridge" fill="var(--paper)" stroke="none"/>
+    <use href="#ridges"/>
+    <use href="#ridges" x="12" y="12"/>
+    <use href="#ridges" x="24" y="24"/>
+    <use href="#ridges" x="36" y="36"/>
+    <use href="#ridges" x="48" y="48"/>
+    <g transform="translate(196.3 19.5) scale(1.127)">
+      <path d="M12 60V30a20 20 0 0 1 40 0v30Z" fill="var(--paper)" stroke="none"/>
+      <circle cx="35" cy="33" r="10.5" fill="#ec5935" stroke="none"/>
+      <path d="M12 42.6C20 36.9 26.1 39.7 33 44C39.9 48.3 44.5 47.4 52 42.1V60H12Z" fill="currentColor" stroke="none"/>
+      <path d="M12 60V30a20 20 0 0 1 40 0v30Z" stroke-width="5" stroke-linejoin="round"/>
+    </g>
+    <use href="#hill" fill="var(--paper)" stroke="none"/>
+    <use href="#hills"/>
+    <use href="#hills" x="-16" y="12"/>
+    <use href="#hills" x="-32" y="24"/>
+  </g>
+</svg>
+{{end}}
