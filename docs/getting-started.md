@@ -13,9 +13,11 @@ You need:
 
 ## 1. Start sesame
 
-On the server, in a checkout of the repository:
+On the server:
 
 ```sh
+git clone https://github.com/la-maille/sesame.git
+cd sesame
 go build -o sesame .
 ./sesame --state ./state.json \
   --public-url https://sesame.example.org \

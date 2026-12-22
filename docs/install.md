@@ -5,9 +5,11 @@ Build the binary, then run it as a service with [systemd](#systemd). On NixOS, u
 
 ## Build
 
-Building needs Go 1.27 or newer. In a checkout of the repository:
+Building needs Go 1.27 or newer.
 
 ```sh
+git clone https://github.com/la-maille/sesame.git
+cd sesame
 go build -o sesame .
 ```
 
@@ -45,13 +47,37 @@ The binary is the only file to install.
    DynamicUser=yes
    StateDirectory=sesame
    StateDirectoryMode=0700
+   UMask=0077
    Restart=always
+
+   CapabilityBoundingSet=
+   NoNewPrivileges=yes
+   ProtectSystem=strict
+   ProtectHome=yes
+   PrivateTmp=yes
+   PrivateDevices=yes
+   ProtectKernelTunables=yes
+   ProtectKernelModules=yes
+   ProtectKernelLogs=yes
+   ProtectControlGroups=yes
+   ProtectClock=yes
+   ProtectHostname=yes
+   ProtectProc=invisible
+   ProcSubset=pid
+   RestrictNamespaces=yes
+   RestrictRealtime=yes
+   LockPersonality=yes
+   MemoryDenyWriteExecute=yes
+   SystemCallArchitectures=native
+   SystemCallFilter=@system-service
+   RestrictAddressFamilies=AF_INET AF_INET6
 
    [Install]
    WantedBy=multi-user.target
    ```
 
-   `StateDirectory` creates `/var/lib/sesame`, where sesame keeps its state by default.
+   `StateDirectory` creates `/var/lib/sesame`, where sesame keeps its state by default. The
+   lines after `Restart` limit what sesame can do on the server.
 
 4. Start it:
 

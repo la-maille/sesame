@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -17,8 +18,28 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
+// version can be set at build time with -ldflags "-X main.version=...". See buildVersion.
+var version string
+
+// buildVersion is linked if it's set, or else the module version that go build takes from the git
+// tag, without its "v".
+func buildVersion(linked, module string) string {
+	switch {
+	case linked != "":
+		return linked
+	case module == "" || module == "(devel)":
+		return "dev"
+	}
+	return strings.TrimPrefix(module, "v")
+}
+
+func currentVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return buildVersion(version, "")
+	}
+	return buildVersion(version, info.Main.Version)
+}
 
 const envPrefix = "SESAME_"
 
@@ -82,7 +103,7 @@ Durations are Go durations: 90m, 24h, 720h. Times use the local time zone (TZ).`
   SESAME_PUBLIC_URL=https://sesame.example.org \
   SESAME_ADMIN_ORIGIN=https://sesame.lan \
   SESAME_DENY_STATUS=403 SESAME_IP_HEADER=X-Real-IP sesame`,
-		Version:       version,
+		Version:       currentVersion(),
 		Args:          cobra.NoArgs,
 		SilenceErrors: true,
 		SilenceUsage:  true,

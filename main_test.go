@@ -83,3 +83,17 @@ func TestFlagsSingleDashRefused(t *testing.T) {
 		t.Fatalf("got %v, want a usage error", err)
 	}
 }
+
+func TestBuildVersion(t *testing.T) {
+	for _, tc := range []struct{ linked, module, want string }{
+		{"0.1.0", "v0.2.0", "0.1.0"}, // set with -ldflags, as the Nix package does
+		{"", "v0.1.0", "0.1.0"},      // go build in a checkout of the tag
+		{"", "v0.1.1-0.20270110130000-0123456789ab+dirty", "0.1.1-0.20270110130000-0123456789ab+dirty"},
+		{"", "(devel)", "dev"},
+		{"", "", "dev"},
+	} {
+		if got := buildVersion(tc.linked, tc.module); got != tc.want {
+			t.Errorf("buildVersion(%q, %q) = %q, want %q", tc.linked, tc.module, got, tc.want)
+		}
+	}
+}
