@@ -1,5 +1,7 @@
 # sesame
 
+[AIL 4](https://danielmiessler.com/blog/ai-influence-level-ail)
+
 sesame is a just-in-time IP allowlist. You create an invite link and send it to the person you
 want to give access to. When they tap the button on it, their IP can reach the routes you guard
 with your reverse proxy.
