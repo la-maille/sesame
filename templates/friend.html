@@ -45,8 +45,9 @@
   <h1>Hi {{.Name}}.</h1>
   {{- if not .Until.IsZero}}
   <p>This connection has access until <strong>{{when .Until}}</strong>.</p>
+  <p>Renew access for <strong>{{.Window}}</strong>.</p>
   {{- else}}
-  <p>Give this connection access for up to <strong>{{.Window}}</strong>.</p>
+  <p>Give this connection access for <strong>{{.Window}}</strong>.</p>
   {{- end}}
   <code>{{.IP}}</code>
   <form method="post">

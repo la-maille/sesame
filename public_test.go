@@ -64,7 +64,7 @@ func checkHeaders(t *testing.T, w *httptest.ResponseRecorder) {
 func TestGetChangesNothing(t *testing.T) {
 	p := newPub(t, testConfig())
 	w := do(p.h, "GET", "/i/"+p.token, "203.0.113.7", "")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), "Alice") || !strings.Contains(w.Body.String(), "access for up to <strong>24 hours</strong>") {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "Alice") || !strings.Contains(w.Body.String(), "access for <strong>24 hours</strong>") {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	checkHeaders(t, w)
@@ -90,6 +90,15 @@ func TestGetShowsOpenWindow(t *testing.T) {
 	do(p.h, "POST", "/i/"+p.token, "203.0.113.7", "")
 	w := do(p.h, "GET", "/i/"+p.token, "203.0.113.7", "")
 	if !strings.Contains(w.Body.String(), "This connection has access until") {
+		t.Fatalf("%s", w.Body)
+	}
+}
+
+func TestRenewPageShowsWindow(t *testing.T) {
+	p := newPub(t, testConfig())
+	do(p.h, "POST", "/i/"+p.token, "203.0.113.7", "")
+	w := do(p.h, "GET", "/i/"+p.token, "203.0.113.7", "")
+	if !strings.Contains(w.Body.String(), "Renew access for <strong>24 hours</strong>.") {
 		t.Fatalf("%s", w.Body)
 	}
 }
@@ -182,7 +191,7 @@ func TestFriendPageShowsOwnWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := PublicHandler(s, testConfig())
-	if w := do(h, "GET", "/i/"+tok, "203.0.113.7", ""); !strings.Contains(w.Body.String(), "access for up to <strong>2 hours</strong>") {
+	if w := do(h, "GET", "/i/"+tok, "203.0.113.7", ""); !strings.Contains(w.Body.String(), "access for <strong>2 hours</strong>") {
 		t.Fatalf("%s", w.Body)
 	}
 	w := do(h, "POST", "/i/"+tok, "203.0.113.7", "")
