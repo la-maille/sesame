@@ -16,11 +16,16 @@ func ParseTrusted(list string) ([]netip.Prefix, error) {
 			continue
 		}
 		if p, err := netip.ParsePrefix(part); err == nil {
-			out = append(out, p.Masked())
+			p = p.Masked()
+			// RequireTrustedPeer unmaps IPv4-mapped IPv6 peers, so unmap matching prefixes too.
+			if p.Addr().Is4In6() && p.Bits() >= 96 {
+				p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96).Masked()
+			}
+			out = append(out, p)
 			continue
 		}
 		a, err := netip.ParseAddr(part)
-		if err != nil {
+		if err != nil || a.Zone() != "" {
 			return nil, fmt.Errorf("not an IP or CIDR: %q", part)
 		}
 		a = a.Unmap()
@@ -63,8 +68,8 @@ func HeaderIP(h http.Header, name string) (netip.Addr, bool) {
 var cgnat = netip.MustParsePrefix("100.64.0.0/10")
 
 // IsLocal: an address no public listener should see a visitor come from (private, loopback,
-// link-local, unspecified, carrier-grade NAT's shared range; fc00::/7 counts as private).
+// link-local, unspecified, multicast, carrier-grade NAT's shared range; fc00::/7 counts as private).
 func IsLocal(a netip.Addr) bool {
 	a = a.Unmap()
-	return a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsUnspecified() || cgnat.Contains(a)
+	return a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsUnspecified() || a.IsMulticast() || cgnat.Contains(a)
 }

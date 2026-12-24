@@ -32,6 +32,11 @@ function enableEditing() {
 function showEditor(entry, field) {
   expand(false);
   const form = entry.querySelector(".editor");
+  if (!form.classList.contains("editing")) {
+    for (const input of form.querySelectorAll("input")) {
+      input.dataset.before = input.checkValidity() ? input.value : input.defaultValue;
+    }
+  }
   form.classList.add("editing");
   const input = (field || form).querySelector("input");
   input.focus();
@@ -63,8 +68,14 @@ function previewFields(entry, fields) {
   status.classList.toggle("renew", renew);
   status.textContent = plan === "delete" ? "Will delete" : plan === "revoke" ? "Will revoke"
     : renew ? "Will renew" : entry.dataset.status;
-  entry.querySelector(".more").setAttribute("aria-label", "Actions for " + name);
-  entry.querySelector("summary").setAttribute("aria-label", "IP addresses for " + name);
+  const labelName = name || form.elements["edit-name"].defaultValue;
+  entry.querySelector(".more").setAttribute("aria-label", "Actions for " + labelName);
+  entry.querySelector("summary").setAttribute("aria-label", "IP addresses for " + labelName);
+  for (const button of entry.querySelectorAll(".ip-revoke")) {
+    const card = button.closest(".ip");
+    const closing = card.classList.contains("pending");
+    button.setAttribute("aria-label", (closing ? "Undo revocation of " : "Revoke ") + card.querySelector("code").textContent + " for " + labelName);
+  }
   for (const [cell, key, value] of [
     [entry.querySelector("strong"), "name", name],
     [entry.querySelector(".expires"), "expires", date.replace("T", " ")],
@@ -104,7 +115,6 @@ function preview(entry) {
     card.classList.toggle("pending", closing);
     card.querySelector(".status span").textContent = closing ? "Will close" : "Open";
     button.title = closing ? "Undo IP revocation" : "Revoke IP";
-    button.setAttribute("aria-label", button.title + " " + card.querySelector("code").textContent);
   }
   const count = entry.querySelector(".ips");
   count.firstChild.textContent = open;
@@ -112,9 +122,7 @@ function preview(entry) {
   previewFields(entry, plan ? {} : changesFor(form));
 }
 
-invites.addEventListener("input", event => {
-  const form = event.target.closest(".editor");
-  if (!form) return;
+function syncEditor(form, scrollTarget) {
   const entry = form.closest(".entry");
   const fields = changesFor(form);
   const name = form.elements["edit-name"];
@@ -127,7 +135,13 @@ invites.addEventListener("input", event => {
   previewFields(entry, fields);
   const firstChange = bar.hidden && pending.size;
   renderBar();
-  if (firstChange) event.target.scrollIntoView({block: "nearest"});
+  if (firstChange && scrollTarget) scrollTarget.scrollIntoView({block: "nearest"});
+}
+
+invites.addEventListener("input", event => {
+  const form = event.target.closest(".editor");
+  if (!form) return;
+  syncEditor(form, event.target);
 });
 
 // Leaving a row only changes its presentation. Apply is the sole save action.
@@ -145,6 +159,10 @@ invites.addEventListener("keydown", event => {
   if (!form || event.isComposing || !["Enter", "Escape"].includes(event.key)) return;
   event.preventDefault();
   if (event.key === "Enter" && !form.reportValidity()) return;
+  if (event.key === "Escape" && event.target.matches("input")) {
+    event.target.value = event.target.dataset.before ?? event.target.defaultValue;
+    syncEditor(form, null);
+  }
   form.classList.remove("editing");
   event.target.closest(".field").querySelector(".value").focus();
 });
@@ -293,6 +311,7 @@ apply.onclick = async () => {
   }
   saving = true;
   invites.inert = true;
+  const restoreFocus = bar.contains(document.activeElement);
   const newID = document.querySelector("[data-new-id]")?.dataset.newId;
   const disableLink = newID && document.getElementById("invite-" + newID)?.dataset.plan;
   for (const button of bar.querySelectorAll("button")) button.disabled = true;
@@ -317,6 +336,11 @@ apply.onclick = async () => {
     else if (newID) {
       const name = document.getElementById("invite-" + newID)?.querySelector("strong").textContent;
       if (name) document.querySelector(".result h2").textContent = "Link for " + name;
+    }
+    if (!disableLink && restoreFocus) {
+      (invites.querySelector("summary")
+        || document.querySelector(".invite input[name=name]")
+        || document.querySelector(".result a"))?.focus();
     }
   } catch {
     message.textContent = "Couldn't confirm the changes. Check your connection and refresh to verify.";

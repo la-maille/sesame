@@ -12,7 +12,7 @@ for target in amd64 arm64 armv7; do
 	mkdir "dist/$name"
 	arch=$target arm=
 	if [ "$target" = armv7 ]; then arch=arm arm=7; fi
-	CGO_ENABLED=0 GOOS=linux GOARCH=$arch GOARM=$arm go build -trimpath \
+	CGO_ENABLED=0 GOOS=linux GOARCH=$arch GOARM=$arm go build -trimpath -tags timetzdata \
 		-ldflags "-s -w -X main.version=$version" -o "dist/$name/sesame" .
 	cp LICENSE "dist/$name/"
 	tar -C dist --sort=name --owner=0 --group=0 --numeric-owner -czf "dist/$name.tar.gz" "$name"

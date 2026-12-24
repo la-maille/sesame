@@ -188,6 +188,11 @@ func TestApplyChanges(t *testing.T) {
 	if code := post(origin, remove, closeIP, revoke); code != 200 {
 		t.Fatalf("valid batch: %d", code)
 	}
+	// Verify POST /changes also carries Cache-Control: no-store.
+	w := adminDo(h, "POST", "/changes", origin, url.Values{"change": {fmt.Sprintf("edit:%d", a.ID)}, fmt.Sprintf("name:%d", a.ID): {"Alice 2"}})
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("changes headers: %d Cache-Control=%q", w.Code, w.Header().Get("Cache-Control"))
+	}
 	s, err := OpenStore(path, 3)
 	if err != nil {
 		t.Fatal(err)
@@ -281,6 +286,16 @@ func TestInvalidEditCancelsBatch(t *testing.T) {
 	w := adminDo(h, "POST", "/changes", origin, url.Values{"change": {"edit:1", "delete:999"}, "name:1": {"Bob"}})
 	if f, ok := s.Lookup(token, now); w.Code != 409 || !ok || f.Name != "Alice" {
 		t.Fatal("unsuccessful batch changed the invite")
+	}
+	// Editing a missing invite with invalid/empty fields must report 409, not 422.
+	w = adminDo(h, "POST", "/changes", origin, url.Values{"change": {"edit:999"}})
+	if w.Code != 409 {
+		t.Fatalf("missing invalid edit: got %d, want 409", w.Code)
+	}
+	// A validation error names the invite and avoids em dashes.
+	w = adminDo(h, "POST", "/changes", origin, url.Values{"change": {"edit:1"}, "name:1": {" "}})
+	if w.Code != 422 || !strings.Contains(w.Body.String(), "Alice") || strings.Contains(w.Body.String(), "—") {
+		t.Fatalf("edit error: %d %q", w.Code, w.Body.String())
 	}
 }
 
@@ -468,10 +483,25 @@ func checkAdminHeaders(t *testing.T, w *httptest.ResponseRecorder) {
 	if got := w.Header().Get("Referrer-Policy"); got != "same-origin" {
 		t.Errorf("admin Referrer-Policy = %q, want same-origin", got)
 	}
-	for _, k := range []string{"Content-Security-Policy", "X-Robots-Tag", "X-Content-Type-Options"} {
+	for _, k := range []string{"Content-Security-Policy", "Cache-Control", "X-Robots-Tag", "X-Content-Type-Options"} {
 		if w.Header().Get(k) == "" {
 			t.Errorf("admin response lacks %s", k)
 		}
+	}
+}
+
+func TestDuplicateOriginRefused(t *testing.T) {
+	s, _ := newStore(t)
+	r := httptest.NewRequest("POST", "/invite", strings.NewReader(url.Values{"name": {"Bob"}, "expires": {"2027-02-01T18:00"}, "window": {"24"}}.Encode()))
+	r.Host = "sesame.example"
+	r.RemoteAddr = "127.0.0.1:40000"
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Add("Origin", origin)
+	r.Header.Add("Origin", "https://evil.example")
+	w := httptest.NewRecorder()
+	AdminHandler(s, testConfig()).ServeHTTP(w, r)
+	if w.Code != 403 || len(s.Friends()) != 0 {
+		t.Fatalf("%d, %d friends", w.Code, len(s.Friends()))
 	}
 }
 

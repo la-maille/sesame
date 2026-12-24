@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"net"
 	"net/netip"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +84,73 @@ func TestFlagsSingleDashRefused(t *testing.T) {
 	var ue usageError
 	if !errors.As(err, &ue) {
 		t.Fatalf("got %v, want a usage error", err)
+	}
+}
+
+func TestFlagsInvalidURLAndHeader(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"missing scheme", []string{"--public-url", "sesame.example.org", "--admin-origin", "https://s.lan"}, "--public-url"},
+		{"non-http scheme", []string{"--public-url", "javascript:alert(1)", "--admin-origin", "https://s.lan"}, "--public-url"},
+		{"query in public url", []string{"--public-url", "https://sesame.example.org?a=1", "--admin-origin", "https://s.lan"}, "--public-url"},
+		{"empty trailing hash", []string{"--public-url", "https://sesame.example.org#", "--admin-origin", "https://s.lan"}, "--public-url"},
+		{"userinfo in public url", []string{"--public-url", "https://u@sesame.example.org", "--admin-origin", "https://s.lan"}, "--public-url"},
+		{"empty ip header", []string{"--public-url", "https://sesame.example.org", "--admin-origin", "https://s.lan", "--ip-header", ""}, "--ip-header"},
+		{"invalid ip header", []string{"--public-url", "https://sesame.example.org", "--admin-origin", "https://s.lan", "--ip-header", "X Bad"}, "--ip-header"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := parse(t, tc.args...)
+			var ue usageError
+			if !errors.As(err, &ue) || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want usageError containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestRunServersGracefulShutdownAndBindError(t *testing.T) {
+	o := options{
+		publicListen:   "127.0.0.1:0",
+		adminListen:    "127.0.0.1:0",
+		statePath:      filepath.Join(t.TempDir(), "state.json"),
+		publicURL:      "https://sesame.example.org",
+		adminOrigin:    "https://sesame.lan",
+		ipHeader:       "X-Forwarded-For",
+		window:         24 * time.Hour,
+		defaultExpiry:  720 * time.Hour,
+		maxIPs:         3,
+		denyStatus:     404,
+		trustedProxies: []string{"127.0.0.1"},
+	}
+	c, trusted, err := o.config()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- runServers(ctx, o, c, trusted) }()
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("shutdown returned %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("runServers did not shut down in time")
+	}
+
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	o.adminListen = busy.Addr().String()
+	if err := runServers(context.Background(), o, c, trusted); err == nil {
+		t.Fatal("expected bind error for busy admin listener")
 	}
 }
 

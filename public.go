@@ -41,7 +41,11 @@ func PublicHandler(s *Store, c Config) http.Handler {
 			a, ipOK := HeaderIP(r.Header, c.IPHeader)
 			f, ok := s.Lookup(r.PathValue("token"), now)
 			if !ok {
-				log.Printf("refused token ip=%s", a)
+				ipStr := "invalid"
+				if ipOK {
+					ipStr = a.String()
+				}
+				log.Printf("refused token ip=%s", ipStr)
 				w.WriteHeader(http.StatusNotFound)
 				return
 			}

@@ -51,6 +51,7 @@ func checkHeaders(t *testing.T, w *httptest.ResponseRecorder) {
 	want := map[string]string{
 		"Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
 		"Referrer-Policy":         "no-referrer",
+		"Cache-Control":           "no-store",
 		"X-Robots-Tag":            "noindex",
 		"X-Content-Type-Options":  "nosniff",
 	}

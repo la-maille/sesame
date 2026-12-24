@@ -4,14 +4,20 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
+	"os/signal"
 	"runtime/debug"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -178,6 +184,12 @@ func (o options) config() (Config, []netip.Prefix, error) {
 		return Config{}, nil, errors.New("--public-url and --admin-origin are required " +
 			"(or " + envName("public-url") + " and " + envName("admin-origin") + ")")
 	}
+	if err := validatePublicURL(o.publicURL); err != nil {
+		return Config{}, nil, fmt.Errorf("--public-url: %v", err)
+	}
+	if !validHeaderName(o.ipHeader) {
+		return Config{}, nil, fmt.Errorf("--ip-header: invalid HTTP header name %q", o.ipHeader)
+	}
 	if o.denyStatus < 400 || o.denyStatus > 499 {
 		return Config{}, nil, errors.New("--deny-status must be a 4xx status")
 	}
@@ -206,18 +218,103 @@ func (o options) config() (Config, []netip.Prefix, error) {
 	}, trusted, nil
 }
 
+// validatePublicURL accepts an http or https base URL with a host and no userinfo, query, or fragment.
+func validatePublicURL(s string) error {
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil || strings.ContainsAny(s, "?#") {
+		return fmt.Errorf("not an http or https URL: %q", s)
+	}
+	return nil
+}
+
+// validHeaderName checks that name is a non-empty RFC 9110 HTTP field name token.
+func validHeaderName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		isAlphaNum := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+		isSymbol := strings.IndexByte("!#$%&'*+-.^_`|~", c) >= 0
+		if !isAlphaNum && !isSymbol {
+			return false
+		}
+	}
+	return true
+}
+
 func run(o options, c Config, trusted []netip.Prefix) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return runServers(ctx, o, c, trusted)
+}
+
+func runServers(ctx context.Context, o options, c Config, trusted []netip.Prefix) error {
 	store, err := OpenStore(o.statePath, o.maxIPs)
 	if err != nil {
 		return err
 	}
-	errs := make(chan error, 2)
-	serve := func(addr string, h http.Handler) {
-		srv := &http.Server{Addr: addr, Handler: RequireTrustedPeer(trusted, h), ReadHeaderTimeout: 10 * time.Second}
-		errs <- fmt.Errorf("%s: %w", addr, srv.ListenAndServe())
+	pubLn, err := net.Listen("tcp", o.publicListen)
+	if err != nil {
+		return fmt.Errorf("%s: %w", o.publicListen, err)
 	}
-	go serve(o.publicListen, PublicHandler(store, c))
-	go serve(o.adminListen, AdminHandler(store, c))
-	log.Printf("sesame: invite pages on %s, admin on %s", o.publicListen, o.adminListen)
-	return <-errs
+	admLn, err := net.Listen("tcp", o.adminListen)
+	if err != nil {
+		pubLn.Close()
+		return fmt.Errorf("%s: %w", o.adminListen, err)
+	}
+
+	newServer := func(h http.Handler) *http.Server {
+		return &http.Server{
+			Handler:           RequireTrustedPeer(trusted, h),
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       15 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		}
+	}
+	targets := []struct {
+		addr string
+		ln   net.Listener
+		srv  *http.Server
+	}{
+		{o.publicListen, pubLn, newServer(PublicHandler(store, c))},
+		{o.adminListen, admLn, newServer(AdminHandler(store, c))},
+	}
+
+	errs := make(chan error, len(targets))
+	var wg sync.WaitGroup
+	for _, t := range targets {
+		wg.Add(1)
+		go func(addr string, ln net.Listener, srv *http.Server) {
+			defer wg.Done()
+			if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errs <- fmt.Errorf("%s: %w", addr, err)
+			}
+		}(t.addr, t.ln, t.srv)
+	}
+	log.Printf("sesame: invite pages on %s, admin on %s", pubLn.Addr(), admLn.Addr())
+
+	var serveErr error
+	select {
+	case serveErr = <-errs:
+	case <-ctx.Done():
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var swg sync.WaitGroup
+	for _, t := range targets {
+		swg.Add(1)
+		go func(srv *http.Server) {
+			defer swg.Done()
+			if err := srv.Shutdown(shutdownCtx); err != nil {
+				_ = srv.Close()
+			}
+		}(t.srv)
+	}
+	swg.Wait()
+	wg.Wait()
+	return serveErr
 }

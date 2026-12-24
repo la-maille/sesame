@@ -38,6 +38,7 @@ func secureWith(referrerPolicy string, next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("Content-Security-Policy", contentPolicy)
 		h.Set("Referrer-Policy", referrerPolicy)
+		h.Set("Cache-Control", "no-store")
 		h.Set("X-Robots-Tag", "noindex")
 		h.Set("X-Content-Type-Options", "nosniff")
 		next.ServeHTTP(w, r)

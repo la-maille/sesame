@@ -18,6 +18,21 @@ func TestParseTrusted(t *testing.T) {
 	if _, err := ParseTrusted("nope"); err == nil {
 		t.Fatal("accepted nope")
 	}
+	if _, err := ParseTrusted("fe80::1%eth0"); err == nil {
+		t.Fatal("accepted zoned IPv6 address")
+	}
+	mapped, err := ParseTrusted("::ffff:10.0.0.0/104")
+	if err != nil || len(mapped) != 1 || !mapped[0].Contains(netip.MustParseAddr("10.0.0.7")) {
+		t.Fatalf("mapped CIDR = %v, %v; want prefix matching 10.0.0.7", mapped, err)
+	}
+	hMapped := RequireTrustedPeer(mapped, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	r := httptest.NewRequest("GET", "/check", nil)
+	r.RemoteAddr = "[::ffff:10.0.0.7]:5000"
+	w := httptest.NewRecorder()
+	hMapped.ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("mapped peer got %d, want 200", w.Code)
+	}
 }
 
 func TestRequireTrustedPeer(t *testing.T) {
@@ -66,7 +81,7 @@ func TestHeaderIP(t *testing.T) {
 }
 
 func TestIsLocal(t *testing.T) {
-	for _, a := range []string{"192.168.1.5", "10.0.0.2", "100.64.1.1", "127.0.0.1", "fe80::1", "fd00::1", "0.0.0.0"} {
+	for _, a := range []string{"192.168.1.5", "10.0.0.2", "100.64.1.1", "127.0.0.1", "fe80::1", "fd00::1", "0.0.0.0", "224.0.0.1", "ff02::1"} {
 		if !IsLocal(netip.MustParseAddr(a)) {
 			t.Errorf("%s not local", a)
 		}

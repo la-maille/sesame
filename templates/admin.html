@@ -396,7 +396,7 @@
               <span class="window" data-original="{{.Window}}"><span class="context">Duration </span>{{.Window}}</span>
             </button>
             <span class="hours">
-              <input type="number" name="edit-window" aria-label="Access duration in hours" title="Applies on the next tap" value="{{.Hours}}" min="0.01666" max="8784" step="any" required>
+              <input type="number" name="edit-window" aria-label="Access duration in hours" title="{{if eq .Status "revoked"}}This link is revoked.{{else}}Applies on the next tap{{end}}" value="{{.Hours}}" min="0.01666" max="8784" step="any" required>
               <span class="note">hours</span>
             </span>
           </div>

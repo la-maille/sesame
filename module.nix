@@ -84,7 +84,8 @@ in
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
       serviceConfig = {
-        ExecStart = lib.escapeShellArgs ([
+        # systemd expands % specifiers inside ExecStart even within shell quotes.
+        ExecStart = lib.escapeShellArgs (map (builtins.replaceStrings [ "%" ] [ "%%" ]) ([
           (lib.getExe cfg.package)
           "--state" "/var/lib/sesame/state.json"
           "--public-listen" cfg.publicListen
@@ -97,7 +98,7 @@ in
           "--ip-header" cfg.ipHeader
           "--trusted-proxies" (lib.concatStringsSep "," cfg.trustedProxies)
           "--deny-status" (toString cfg.denyStatus)
-        ] ++ lib.optional cfg.allowPrivate "--allow-private");
+        ] ++ lib.optional cfg.allowPrivate "--allow-private"));
         Restart = "always";
         DynamicUser = true;
         StateDirectory = "sesame";

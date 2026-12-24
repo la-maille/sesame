@@ -78,7 +78,8 @@ location = /sesame-check {
 }
 location = /sesame-empty {
     internal;
-    return 404;
+    default_type text/plain;
+    return 404 "";
 }
 ```
 

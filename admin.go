@@ -68,7 +68,6 @@ func renderAdmin(w http.ResponseWriter, status int, p adminPage) {
 		policy += "; script-src " + strings.Join(sources, " ")
 	}
 	w.Header().Set("Content-Security-Policy", policy)
-	w.Header().Set("Cache-Control", "no-store")
 	render(w, status, "admin.html", p)
 }
 
@@ -94,6 +93,13 @@ func parseChange(value string) (inviteChange, error) {
 	}
 	return change, nil
 }
+
+type invalidEditError struct {
+	name string
+	err  error
+}
+
+func (e invalidEditError) Error() string { return e.err.Error() }
 
 // Partial edits preserve untouched fields, including an already expired date.
 func (change *inviteChange) readEdit(form url.Values, now time.Time) error {
@@ -161,7 +167,8 @@ func AdminHandler(s *Store, c Config) http.Handler {
 	// opened at home can't submit them.
 	post := func(fn func(w http.ResponseWriter, r *http.Request)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("Origin") != c.AdminOrigin {
+			origins := r.Header.Values("Origin")
+			if len(origins) != 1 || origins[0] != c.AdminOrigin {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
@@ -221,14 +228,22 @@ func AdminHandler(s *Store, c Config) http.Handler {
 				return
 			}
 			if change.Action == "edit" {
-				if err := change.readEdit(r.PostForm, now); err != nil {
-					http.Error(w, "Can't apply changes — "+err.Error()+".", http.StatusUnprocessableEntity)
-					return
+				form := r.PostForm
+				change.prepare = func(ch *inviteChange, f Friend) error {
+					if err := ch.readEdit(form, now); err != nil {
+						return invalidEditError{name: f.Name, err: err}
+					}
+					return nil
 				}
 			}
 			changes = append(changes, change)
 		}
 		if err := s.applyChanges(changes, now); err != nil {
+			var ie invalidEditError
+			if errors.As(err, &ie) {
+				http.Error(w, fmt.Sprintf("Can't apply changes for %s: %s.", ie.name, ie.err), http.StatusUnprocessableEntity)
+				return
+			}
 			if errors.Is(err, ErrNotFound) {
 				w.WriteHeader(http.StatusConflict)
 				return

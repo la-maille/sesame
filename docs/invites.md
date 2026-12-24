@@ -66,7 +66,8 @@ bottom of the page. Click the count to review them or undo one. Reset discards t
 Pending changes are saved together. If one fails, none of them is saved.
 
 With JavaScript off, you can create, revoke and delete invites, but not edit them. Revoking and
-deleting then take effect when you confirm.
+deleting then take effect when you confirm. Opening the confirmation dialogs requires a browser
+that supports `commandfor`.
 
 ## Revoke or delete
 

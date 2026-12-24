@@ -388,6 +388,38 @@ func TestMissingAndCorruptState(t *testing.T) {
 	if raw, _ := os.ReadFile(bad); string(raw) != `{"` {
 		t.Fatalf("corrupt file changed: %q", raw)
 	}
+	nullFile := filepath.Join(dir, "null.json")
+	os.WriteFile(nullFile, []byte("null"), 0o600)
+	if _, err := OpenStore(nullFile, 3); err == nil {
+		t.Fatal("JSON null state file accepted")
+	}
+	staleNext := filepath.Join(dir, "stale-next.json")
+	os.WriteFile(staleNext, []byte(`{"next_id":1,"friends":[{"id":5,"name":"Alice","token_hash":"x","created":"2027-01-10T12:00:00Z","expires":"2027-02-09T12:00:00Z","window":86400000000000}]}`), 0o600)
+	s2, err := OpenStore(staleNext, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, f, err := s2.Invite("Bob", day("2027-02-09"), 24*time.Hour, now)
+	if err != nil || f.ID <= 5 {
+		t.Fatalf("new ID %d (err %v), want > 5", f.ID, err)
+	}
+}
+
+func TestRevokePreservesOriginalTimestamp(t *testing.T) {
+	s, _ := newStore(t)
+	_, f := invite(t, s, "2027-02-09")
+	first := now
+	second := now.Add(time.Hour)
+	if err := s.Revoke(f.ID, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Revoke(f.ID, second); err != nil {
+		t.Fatal(err)
+	}
+	got := s.Friends()[0].Revoked
+	if got == nil || !got.Equal(first) {
+		t.Fatalf("Revoked = %v, want original %v", got, first)
+	}
 }
 
 func TestConcurrentOpens(t *testing.T) {

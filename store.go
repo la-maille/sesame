@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -95,11 +97,19 @@ func OpenStore(path string, maxIPs int) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, fmt.Errorf("%s: expected a JSON object, got null", path)
+	}
 	if err := json.Unmarshal(raw, &s.st); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if s.st.NextID < 1 {
 		s.st.NextID = 1
+	}
+	for _, f := range s.st.Friends {
+		if f.ID >= s.st.NextID {
+			s.st.NextID = f.ID + 1
+		}
 	}
 	return s, nil
 }
@@ -219,7 +229,7 @@ func (s *Store) active(token string, now time.Time) (*Friend, time.Time) {
 	h := hashToken(token)
 	for i := range s.st.Friends {
 		f := &s.st.Friends[i]
-		if f.TokenHash != h || f.Status(now) != "active" {
+		if subtle.ConstantTimeCompare([]byte(f.TokenHash), []byte(h)) != 1 || f.Status(now) != "active" {
 			continue
 		}
 		return f, f.Expires
@@ -307,9 +317,11 @@ type inviteChange struct {
 	Name    string
 	Expires time.Time
 	Window  time.Duration
+	// If set, prepare runs under s.mu after confirming the target invite exists.
+	prepare func(c *inviteChange, f Friend) error
 }
 
-// applyChanges saves the whole batch once. A missing target or a failed save
+// applyChanges saves the whole batch once. A missing target, prepare error, or failed save
 // rolls back every edit, including deletions.
 func (s *Store) applyChanges(changes []inviteChange, now time.Time) error {
 	s.mu.Lock()
@@ -321,6 +333,11 @@ func (s *Store) applyChanges(changes []inviteChange, now time.Time) error {
 				return ErrNotFound
 			}
 			f := &s.st.Friends[i]
+			if change.prepare != nil {
+				if err := change.prepare(&change, copyFriend(*f)); err != nil {
+					return err
+				}
+			}
 			switch change.Action {
 			case "edit":
 				if change.Name != "" {
@@ -339,7 +356,10 @@ func (s *Store) applyChanges(changes []inviteChange, now time.Time) error {
 			case "delete":
 				s.st.Friends = append(s.st.Friends[:i], s.st.Friends[i+1:]...)
 			case "revoke":
-				f.Revoked = &now
+				if f.Revoked == nil {
+					t := now
+					f.Revoked = &t
+				}
 				for j := range f.IPs {
 					f.IPs[j].close(now)
 				}
