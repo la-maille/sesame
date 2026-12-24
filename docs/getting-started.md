@@ -32,13 +32,18 @@ sesame: invite pages on 127.0.0.1:8099, admin on 127.0.0.1:8100
 
 ## 2. Guard the app
 
-Add the `forward_auth` block to your app's site, and a site for the invite pages:
+Add the `(sesame)` block to your Caddyfile, import it in your app's site, and add a site for the
+invite pages:
 
 ```caddyfile
-files.example.org {
+(sesame) {
 	forward_auth 127.0.0.1:8099 {
 		uri /check
 	}
+}
+
+files.example.org {
+	import sesame
 	reverse_proxy 127.0.0.1:8080
 }
 
@@ -52,6 +57,8 @@ sesame.example.org {
 	}
 }
 ```
+
+`(sesame)` is a Caddy snippet. Add `import sesame` to each site you want to guard.
 
 Reload Caddy and open `https://files.example.org`. You should get an empty 404. Devices on your
 own network get it too. To give them access, see

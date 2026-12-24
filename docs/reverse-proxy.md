@@ -40,9 +40,10 @@ sesame.example.org {
 }
 ```
 
-Add `import sesame` to each site you want to guard. Caddy overwrites `X-Forwarded-For` by
-default, unless `trusted_proxies` is set. In that case, see
-[Behind a CDN or another proxy](#behind-a-cdn-or-another-proxy).
+`(sesame)` is a Caddy snippet. Add `import sesame` to each site you want to guard.
+
+Caddy overwrites `X-Forwarded-For` by default, unless `trusted_proxies` is set. In that case,
+see [Behind a CDN or another proxy](#behind-a-cdn-or-another-proxy).
 
 If sesame is down, Caddy answers 502 on guarded routes. To answer 404 instead, add this to the
 site:
